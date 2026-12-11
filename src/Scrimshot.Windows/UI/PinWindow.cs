@@ -31,6 +31,8 @@ public sealed class PinWindow : Window
     private readonly DispatcherTimer _hudTimer;
     private readonly Border _frame;
     private IntPtr _hwnd;
+    private CancellationTokenSource? _busyCts;
+    private bool _closed;
 
     public PinWindow(BitmapSource image, IImageActions actions)
     {
@@ -103,6 +105,14 @@ public sealed class PinWindow : Window
         };
 
         ContextMenu = BuildContextMenu();
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _hudTimer.Stop();
+            _busyCts?.Cancel();
+            _busyCts?.Dispose();
+            _busyCts = null;
+        };
     }
 
     /// <summary>Pencereyi, görüntü fiziksel ekran konumuna 1:1 piksel denk gelecek şekilde açar.</summary>
@@ -113,7 +123,16 @@ public sealed class PinWindow : Window
         Show();
         ApplyRect(screenRect.X, screenRect.Y, _image.PixelWidth, _image.PixelHeight);
         Activate();
-        ShowHud("sürükle taşı · tekerlek zoom · ctrl+tekerlek opaklık · çift tık kapat", 2600);
+        var dipW = _image.PixelWidth / Math.Max(0.5, DeviceScale);
+        var hint = dipW >= 260
+            ? "sürükle taşı · tekerlek zoom · ctrl+tekerlek opaklık · çift tık kapat"
+            : dipW >= 140
+                ? "sürükle · zoom · çift tık kapat"
+                : null;
+        if (hint is not null)
+        {
+            ShowHud(hint, 2600, dipW);
+        }
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -164,13 +183,13 @@ public sealed class PinWindow : Window
                 _actions.CopyImage(_image, addToHistory: false);
                 break;
             case Key.S when ctrl:
-                _actions.SaveImage(_image, addToHistory: false);
+                _actions.SaveImage(_image, addToHistory: false, owner: this);
                 break;
             case Key.T when ctrl:
-                _ = _actions.CopyTextFromImageAsync(_image);
+                RunAsyncAction("metin okunuyor…", ct => _actions.CopyTextFromImageAsync(_image, ct));
                 break;
             case Key.G when ctrl && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift):
-                _ = _actions.SearchTextOnWebAsync(_image);
+                RunAsyncAction("metin aranıyor…", ct => _actions.SearchTextOnWebAsync(_image, ct));
                 break;
             case Key.G when ctrl:
                 SearchImage();
@@ -264,10 +283,11 @@ public sealed class PinWindow : Window
         WindowHelper.SetBounds(_hwnd, b.Offset(dx, dy), topmost: true);
     }
 
-    private void ShowHud(string text, int durationMs = 1400)
+    private void ShowHud(string text, int durationMs = 1400, double? imageDipWidth = null)
     {
+        var dipW = imageDipWidth ?? Math.Max(0, ActualWidth - 2 * ShadowMargin);
         _hudText.Text = text;
-        _hud.MaxWidth = Math.Max(120, ActualWidth - 2 * ShadowMargin - 16);
+        _hud.MaxWidth = Math.Max(48, Math.Min(360, dipW - 16));
         _hud.BeginAnimation(OpacityProperty, null);
         _hud.Opacity = 1;
         _hudTimer.Stop();
@@ -275,20 +295,46 @@ public sealed class PinWindow : Window
         _hudTimer.Start();
     }
 
-    private void SearchImage()
+    private void SearchImage() =>
+        RunAsyncAction("google lens'e gönderiliyor…", ct => _actions.SearchImageOnWebAsync(_image, ct));
+
+    private async void RunAsyncAction(string status, Func<CancellationToken, Task<bool>> action)
     {
-        ShowHud("google lens'e gönderiliyor…", 4000);
-        _ = _actions.SearchImageOnWebAsync(_image);
+        if (_busyCts is not null || _closed)
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _busyCts = cts;
+        ShowHud(status, 4000);
+        try
+        {
+            await action(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Pencere kapatıldıysa iptal sessizce yutulur.
+        }
+        finally
+        {
+            if (ReferenceEquals(_busyCts, cts))
+            {
+                _busyCts = null;
+            }
+
+            cts.Dispose();
+        }
     }
 
     private ContextMenu BuildContextMenu()
     {
         var menu = new ContextMenu();
         menu.Items.Add(MenuItem("Kopyala", Icons.Copy, "Ctrl+C", () => _actions.CopyImage(_image, addToHistory: false)));
-        menu.Items.Add(MenuItem("Kaydet…", Icons.Save, "Ctrl+S", () => _actions.SaveImage(_image, addToHistory: false)));
-        menu.Items.Add(MenuItem("Metni kopyala (OCR)", Icons.Ocr, "Ctrl+T", () => _ = _actions.CopyTextFromImageAsync(_image)));
+        menu.Items.Add(MenuItem("Kaydet…", Icons.Save, "Ctrl+S", () => _actions.SaveImage(_image, addToHistory: false, owner: this)));
+        menu.Items.Add(MenuItem("Metni kopyala (OCR)", Icons.Ocr, "Ctrl+T", () => RunAsyncAction("metin okunuyor…", ct => _actions.CopyTextFromImageAsync(_image, ct))));
         menu.Items.Add(MenuItem("Görseli ara · Google Lens", Icons.ImageSearch, "Ctrl+G", SearchImage));
-        menu.Items.Add(MenuItem("Metni web'de ara", Icons.TextSearch, "Ctrl+Shift+G", () => _ = _actions.SearchTextOnWebAsync(_image)));
+        menu.Items.Add(MenuItem("Metni web'de ara", Icons.TextSearch, "Ctrl+Shift+G", () => RunAsyncAction("metin aranıyor…", ct => _actions.SearchTextOnWebAsync(_image, ct))));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Gerçek boyut (%100)", Icons.ZoomReset, "1", ResetZoom));
         menu.Items.Add(MenuItem("Opaklık %100", Icons.Opacity, null, () => SetOpacity(1.0)));

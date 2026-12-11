@@ -11,7 +11,7 @@
     <AssemblyName>scrimshot</AssemblyName>
     <Product>Scrimshot</Product>
     <Description>Modern, hızlı ve açık kaynak ekran görüntüsü aracı</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>../Scrimshot.Windows/Assets/Scrimshot.ico</ApplicationIcon>

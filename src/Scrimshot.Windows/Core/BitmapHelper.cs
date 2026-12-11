@@ -117,6 +117,39 @@ public static class BitmapHelper
         return Color.FromRgb(px[2], px[1], px[0]);
     }
 
+    /// <summary>
+    /// Kaynağın (left, top) konumundan width×height boyutundaki bölgeyi 4 bayt/piksel (Bgr32) hedef tampona kopyalar.
+    /// Görüntü sınırları dışına taşan pikseller verilen dolgu rengiyle doldurulur (büyütecin kenarlarda kaymasını önler).
+    /// </summary>
+    public static void CopyPaddedRegion(BitmapSource source, int left, int top, int width, int height, byte[] destination, Color fill)
+    {
+        var stride = width * 4;
+        for (var i = 0; i < stride * height; i += 4)
+        {
+            destination[i] = fill.B;
+            destination[i + 1] = fill.G;
+            destination[i + 2] = fill.R;
+            destination[i + 3] = 255;
+        }
+
+        var srcX = Math.Max(0, left);
+        var srcY = Math.Max(0, top);
+        var srcRight = Math.Min(source.PixelWidth, left + width);
+        var srcBottom = Math.Min(source.PixelHeight, top + height);
+        var copyW = srcRight - srcX;
+        var copyH = srcBottom - srcY;
+        if (copyW <= 0 || copyH <= 0)
+        {
+            return;
+        }
+
+        var src = source.Format.BitsPerPixel == 32 ? source : new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+        var dstX = srcX - left;
+        var dstY = srcY - top;
+        var offset = dstY * stride + dstX * 4;
+        src.CopyPixels(new Int32Rect(srcX, srcY, copyW, copyH), destination, stride, offset);
+    }
+
     /// <summary>Bölgeyi blok boyutunda pikselleştirilmiş, bölge boyutunda bir bitmap olarak döndürür.</summary>
     public static BitmapSource Pixelate(BitmapSource source, PixelRect rect, int block)
     {

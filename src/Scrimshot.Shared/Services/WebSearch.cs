@@ -113,6 +113,11 @@ public static class WebSearch
                 throw new WebSearchException("Google Lens beklenmeyen bir yanıt döndürdü. Biraz sonra tekrar deneyin.");
             }
 
+            if (IsConsentOrChallengeUri(final))
+            {
+                throw new WebSearchException("Google Lens doğrulama/çerez onayı istedi. Biraz sonra tekrar deneyin.");
+            }
+
             return final;
         }
     }
@@ -182,6 +187,10 @@ public static class WebSearch
         host.EndsWith(".google.com", StringComparison.OrdinalIgnoreCase) ||
         host.StartsWith("www.google.", StringComparison.OrdinalIgnoreCase) ||
         host.StartsWith("lens.google.", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsConsentOrChallengeUri(Uri uri) =>
+        uri.Host.StartsWith("consent.google.", StringComparison.OrdinalIgnoreCase) ||
+        uri.AbsolutePath.StartsWith("/sorry", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Web araması kullanıcıya gösterilebilir bir nedenle başarısız oldu.</summary>

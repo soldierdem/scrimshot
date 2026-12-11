@@ -27,19 +27,30 @@ public sealed class HistoryService : IDisposable
 
     private readonly SettingsService _settings;
     private readonly Dispatcher _dispatcher;
+    private readonly string _historyDirectory;
+    private readonly string _indexFile;
     private readonly object _sync = new();
     private readonly List<HistoryEntry> _entries = new();
     private readonly BlockingCollection<Action> _queue = new();
     private readonly Thread _worker;
+    private volatile bool _disposed;
 
     public HistoryService(SettingsService settings, Dispatcher dispatcher)
+        : this(settings, dispatcher, AppPaths.HistoryDirectory)
+    {
+    }
+
+    internal HistoryService(SettingsService settings, Dispatcher dispatcher, string historyDirectory)
     {
         _settings = settings;
         _dispatcher = dispatcher;
+        _historyDirectory = Path.GetFullPath(historyDirectory);
+        _indexFile = Path.Combine(_historyDirectory, "index.json");
+        _settings.Changed += OnSettingsChanged;
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Scrimshot.History" };
         _worker.SetApartmentState(ApartmentState.STA);
         _worker.Start();
-        _queue.Add(LoadIndex);
+        Enqueue(LoadIndex);
     }
 
     /// <summary>Arşiv değiştiğinde (UI iş parçacığında) tetiklenir.</summary>
@@ -54,9 +65,9 @@ public sealed class HistoryService : IDisposable
         }
     }
 
-    public string GetImagePath(HistoryEntry entry) => Path.Combine(AppPaths.HistoryDirectory, entry.ImageFile);
+    public string GetImagePath(HistoryEntry entry) => Path.Combine(_historyDirectory, entry.ImageFile);
 
-    public string GetThumbnailPath(HistoryEntry entry) => Path.Combine(AppPaths.HistoryDirectory, entry.ThumbnailFile);
+    public string GetThumbnailPath(HistoryEntry entry) => Path.Combine(_historyDirectory, entry.ThumbnailFile);
 
     /// <summary>Görüntüyü arşive ekler (ayarlarda kapalıysa hiçbir şey yapmaz).</summary>
     public void Add(BitmapSource image, HistoryAction action, string? savedPath = null)
@@ -87,9 +98,9 @@ public sealed class HistoryService : IDisposable
         };
         var maxItems = _settings.Current.MaxHistoryItems;
 
-        _queue.Add(() =>
+        Enqueue(() =>
         {
-            Directory.CreateDirectory(Path.Combine(AppPaths.HistoryDirectory, folder));
+            Directory.CreateDirectory(Path.Combine(_historyDirectory, folder));
             File.WriteAllBytes(GetImagePath(entry), BitmapHelper.EncodePng(image));
             var thumb = BitmapHelper.CreateThumbnail(image, ThumbnailWidth, ThumbnailHeight);
             File.WriteAllBytes(GetThumbnailPath(entry), BitmapHelper.EncodeJpeg(thumb, 85));
@@ -119,7 +130,7 @@ public sealed class HistoryService : IDisposable
             return;
         }
 
-        _queue.Add(() =>
+        Enqueue(() =>
         {
             List<HistoryEntry> removed;
             lock (_sync)
@@ -129,23 +140,104 @@ public sealed class HistoryService : IDisposable
             }
 
             DeleteFiles(removed);
+            CleanupEmptyDirectories();
             SaveIndex();
             RaiseChanged();
         });
     }
 
-    public void Clear() => Delete(GetEntries());
+    public void Clear()
+    {
+        Enqueue(() =>
+        {
+            List<HistoryEntry> removed;
+            lock (_sync)
+            {
+                removed = _entries.ToList();
+                _entries.Clear();
+            }
+
+            DeleteFiles(removed);
+            CleanupEmptyDirectories();
+            SaveIndex();
+            RaiseChanged();
+        });
+    }
 
     /// <summary>Arşivdeki tam boyutlu görüntüyü yükler (dosyayı kilitlemez).</summary>
     public BitmapSource? LoadImage(HistoryEntry entry) => LoadBitmap(GetImagePath(entry), 0);
 
     public BitmapSource? LoadThumbnail(HistoryEntry entry, int decodeWidth) => LoadBitmap(GetThumbnailPath(entry), decodeWidth);
 
+    /// <summary>Kuyruktaki bekleyen tüm disk işlemlerinin tamamlanmasını bekler (testler için).</summary>
+    internal void Flush()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        using var done = new ManualResetEventSlim(false);
+        if (Enqueue(() => done.Set()))
+        {
+            done.Wait(TimeSpan.FromSeconds(5));
+        }
+    }
+
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _settings.Changed -= OnSettingsChanged;
         _queue.CompleteAdding();
         _worker.Join(TimeSpan.FromSeconds(3));
         _queue.Dispose();
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        var maxItems = _settings.Current.MaxHistoryItems;
+        Enqueue(() =>
+        {
+            List<HistoryEntry> removed;
+            lock (_sync)
+            {
+                if (_entries.Count <= maxItems)
+                {
+                    return;
+                }
+
+                removed = _entries.Skip(maxItems).ToList();
+                _entries.RemoveRange(maxItems, removed.Count);
+            }
+
+            DeleteFiles(removed);
+            CleanupEmptyDirectories();
+            SaveIndex();
+            RaiseChanged();
+        });
+    }
+
+    private bool Enqueue(Action work)
+    {
+        if (_disposed)
+        {
+            return false;
+        }
+
+        try
+        {
+            _queue.Add(work);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     private static BitmapSource? LoadBitmap(string path, int decodeWidth)
@@ -197,12 +289,13 @@ public sealed class HistoryService : IDisposable
     {
         try
         {
-            if (!File.Exists(AppPaths.HistoryIndexFile))
+            CleanupEmptyDirectories();
+            if (!File.Exists(_indexFile))
             {
                 return;
             }
 
-            var list = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(AppPaths.HistoryIndexFile), JsonOptions) ?? [];
+            var list = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(_indexFile), JsonOptions) ?? [];
             var valid = list.Where(e => !string.IsNullOrEmpty(e.Id) && File.Exists(GetImagePath(e)))
                 .OrderByDescending(e => e.CreatedAt)
                 .ToList();
@@ -228,18 +321,79 @@ public sealed class HistoryService : IDisposable
             snapshot = _entries.ToArray();
         }
 
-        Directory.CreateDirectory(AppPaths.HistoryDirectory);
-        var temp = AppPaths.HistoryIndexFile + ".tmp";
+        Directory.CreateDirectory(_historyDirectory);
+        var temp = _indexFile + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(snapshot, JsonOptions));
-        File.Move(temp, AppPaths.HistoryIndexFile, overwrite: true);
+        File.Move(temp, _indexFile, overwrite: true);
     }
 
     private void DeleteFiles(IEnumerable<HistoryEntry> entries)
     {
+        var touchedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in entries)
         {
-            TryDelete(GetImagePath(e));
-            TryDelete(GetThumbnailPath(e));
+            var img = GetImagePath(e);
+            var thumb = GetThumbnailPath(e);
+            TryDelete(img);
+            TryDelete(thumb);
+            if (Path.GetDirectoryName(img) is { } imgDir)
+            {
+                touchedDirs.Add(imgDir);
+            }
+
+            if (Path.GetDirectoryName(thumb) is { } thumbDir)
+            {
+                touchedDirs.Add(thumbDir);
+            }
+        }
+
+        foreach (var dir in touchedDirs)
+        {
+            TryDeleteDirectoryIfEmpty(dir);
+        }
+    }
+
+    /// <summary>Geçmiş klasörü altındaki boş tarih klasörlerini (yyyy-MM) temizler.</summary>
+    private void CleanupEmptyDirectories()
+    {
+        try
+        {
+            if (!Directory.Exists(_historyDirectory))
+            {
+                return;
+            }
+
+            foreach (var dir in Directory.EnumerateDirectories(_historyDirectory))
+            {
+                TryDeleteDirectoryIfEmpty(dir);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Boş geçmiş klasörleri taranamadı", ex);
+        }
+    }
+
+    private void TryDeleteDirectoryIfEmpty(string dir)
+    {
+        try
+        {
+            var full = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var root = _historyDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase) ||
+                !full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full).Any())
+            {
+                Directory.Delete(full);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Boş klasör silinemedi: {dir}", ex);
         }
     }
 

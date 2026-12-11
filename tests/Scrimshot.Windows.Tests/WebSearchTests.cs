@@ -53,6 +53,14 @@ public class WebSearchTests
         Assert.Equal("bing", new AppSettings { SearchEngine = "BING" }.Normalize(@"C:\x").SearchEngine);
     }
 
+    [Theory]
+    [InlineData("https://consent.google.com/m?continue=x", true)]
+    [InlineData("https://www.google.com/sorry/index?continue=x", true)]
+    [InlineData("https://www.google.com/search?q=test", false)]
+    [InlineData("https://lens.google.com/search?ep=ccm", false)]
+    public void IsConsentOrChallengeUri_DetectsBlockedPages(string url, bool expected) =>
+        Assert.Equal(expected, WebSearch.IsConsentOrChallengeUri(new Uri(url)));
+
     [Fact]
     public void PrepareUpload_DownscalesLargeImagesToPng()
     {

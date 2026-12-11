@@ -175,7 +175,7 @@ public class MiscPlatformTests
     }
 
     [Fact]
-    public void Single_instance_forwards_commands()
+    public async Task Single_instance_forwards_commands()
     {
         var path = Path.Combine(Path.GetTempPath(), $"sc-{Guid.NewGuid():N}.sock");
         using var first = SingleInstance.TryAcquire(path);
@@ -186,8 +186,8 @@ public class MiscPlatformTests
         first!.CommandReceived += c => received.TrySetResult(c);
         first.StartListening();
         Assert.True(SingleInstance.Send("capture", path));
-        Assert.True(received.Task.Wait(TimeSpan.FromSeconds(5)));
-        Assert.Equal("capture", received.Task.Result);
+        var command = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("capture", command);
     }
 }
 

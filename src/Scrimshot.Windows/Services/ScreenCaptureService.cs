@@ -51,7 +51,11 @@ public static class ScreenCaptureService
             if (!NativeMethods.BitBlt(memDc, 0, 0, region.Width, region.Height, screenDc, region.X, region.Y,
                     NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT))
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Ekran kopyalanamadı (BitBlt).");
+                var err = Marshal.GetLastWin32Error();
+                var hint = err == 5
+                    ? " Antivirüs ekran görüntüsü koruması veya korumalı bir pencere engelliyor olabilir."
+                    : string.Empty;
+                throw new Win32Exception(err, $"Ekran kopyalanamadı (BitBlt, hata {err}).{hint}");
             }
 
             NativeMethods.GdiFlush();

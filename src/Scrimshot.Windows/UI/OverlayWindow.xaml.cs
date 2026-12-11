@@ -40,6 +40,8 @@ public partial class OverlayWindow : Window
     private double _deviceScale = 1.0;
     private bool _allowClose;
     private bool _busy;
+    private CancellationTokenSource? _busyCts;
+    private int _sessionGeneration;
     private int _uncloakFrames;
     private bool _cloaked;
 
@@ -80,6 +82,7 @@ public partial class OverlayWindow : Window
 
     public void Begin(CapturedScreen capture, CaptureMode mode)
     {
+        _sessionGeneration++;
         _capture = capture;
         var w = capture.LocalBounds.Width;
         var h = capture.LocalBounds.Height;
@@ -151,7 +154,8 @@ public partial class OverlayWindow : Window
         if (msg == NativeMethods.WM_DPICHANGED)
         {
             // Pencere birden çok monitöre yayılıyor; WPF'in pencereyi yeniden boyutlandırmasını engelle.
-            // İçerik zaten fiziksel piksel uzayında çizildiği için DPI değişimi görüntüyü etkilemez.
+            // Ancak DPI ölçeği değiştiyse PixelScale'i güncel tut.
+            Dispatcher.BeginInvoke(UpdateDeviceScale);
             handled = true;
         }
 
@@ -177,6 +181,7 @@ public partial class OverlayWindow : Window
         WindowHelper.SetCloak(_hwnd, true);
         Show();
         WindowHelper.SetBounds(_hwnd, _capture!.VirtualBounds, topmost: true);
+        UpdateDeviceScale();
         WindowHelper.ForceForeground(this);
         Keyboard.Focus(this);
 
@@ -219,6 +224,9 @@ public partial class OverlayWindow : Window
 
     private void EndSession()
     {
+        _sessionGeneration++;
+        _busyCts?.Cancel();
+        _busyCts = null;
         CancelTextEdit();
         CompositionTarget.Rendering -= OnRenderingUncloak;
         _uncloakSafety.Stop();
@@ -347,7 +355,7 @@ public partial class OverlayWindow : Window
     /// başarısızsa kullanıcı seçimini kaybetmeden yeniden deneyebilir.
     /// </summary>
     /// <param name="composed">true: işaretlemeler dahil görüntü; false: ham ekran (OCR için daha temiz).</param>
-    private async void RunBusyAction(string status, bool composed, Func<BitmapSource, Task<bool>> action)
+    private async void RunBusyAction(string status, bool composed, Func<BitmapSource, CancellationToken, Task<bool>> action)
     {
         if (_busy || _capture is null || _selection is not PixelRect sel || sel.IsEmpty)
         {
@@ -361,20 +369,43 @@ public partial class OverlayWindow : Window
             return;
         }
 
+        var generation = _sessionGeneration;
+        using var cts = new CancellationTokenSource();
+        _busyCts = cts;
         PalettePanel.Visibility = Visibility.Collapsed;
         _busy = true;
         ShowStatus(status);
+        var succeeded = false;
         try
         {
-            if (await action(image))
-            {
-                EndSession();
-                return;
-            }
+            succeeded = await action(image, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            succeeded = false;
         }
         finally
         {
-            _busy = false;
+            if (ReferenceEquals(_busyCts, cts))
+            {
+                _busyCts = null;
+            }
+
+            if (generation == _sessionGeneration)
+            {
+                _busy = false;
+            }
+        }
+
+        if (generation != _sessionGeneration)
+        {
+            return;
+        }
+
+        if (succeeded && !cts.IsCancellationRequested)
+        {
+            EndSession();
+            return;
         }
 
         if (IsVisible)
@@ -390,6 +421,11 @@ public partial class OverlayWindow : Window
         base.OnPreviewKeyDown(e);
         if (_busy)
         {
+            if (e.Key == Key.Escape)
+            {
+                _busyCts?.Cancel();
+            }
+
             e.Handled = true;
             return;
         }
@@ -670,8 +706,25 @@ public partial class OverlayWindow : Window
         HintContent.Children.Add(new TextBlock
         {
             Text = text,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 0, 10, 0),
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        HintContent.Children.Add(new Border
+        {
+            Style = (Style)FindResource("KeycapStyle"),
+            Child = new TextBlock
+            {
+                Text = "Esc",
+                FontFamily = (FontFamily)FindResource("MonoFont"),
+                FontSize = 11,
+                Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            },
+        });
+        HintContent.Children.Add(new TextBlock
+        {
+            Text = "iptal",
+            Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center,
         });
         _spinner.RenderTransform.BeginAnimation(RotateTransform.AngleProperty,

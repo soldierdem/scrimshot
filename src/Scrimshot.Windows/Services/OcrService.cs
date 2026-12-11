@@ -24,21 +24,31 @@ public static class OcrService
     public static IReadOnlyList<string> AvailableLanguageTags =>
         OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag).ToArray();
 
-    public static async Task<OcrOutcome> RecognizeAsync(BitmapSource image, string preference)
+    public static async Task<OcrOutcome> RecognizeAsync(BitmapSource image, string preference, CancellationToken cancellationToken = default)
     {
         try
         {
+            if (!image.IsFrozen)
+            {
+                image.Freeze();
+            }
+
             var (engine, notice) = CreateEngine(preference);
             if (engine is null)
             {
                 return new OcrOutcome(false, string.Empty, "Türkçe veya İngilizce OCR dil paketi yüklü değil. " + LanguageHelp, null, null);
             }
 
-            using var bitmap = ToSoftwareBitmap(PrepareImage(image));
-            var result = await engine.RecognizeAsync(bitmap);
+            // Büyük görüntülerde ölçekleme ve piksel kopyalamasını UI iş parçacığı dışında yap.
+            using var bitmap = await Task.Run(() => ToSoftwareBitmap(PrepareImage(image)), cancellationToken).ConfigureAwait(false);
+            var result = await engine.RecognizeAsync(bitmap).AsTask(cancellationToken).ConfigureAwait(false);
             var text = string.Join(Environment.NewLine, result.Lines.Select(l => l.Text)).Trim();
             return new OcrOutcome(text.Length > 0, text, text.Length > 0 ? null : "Seçili alanda metin bulunamadı.", notice,
                 engine.RecognizerLanguage.LanguageTag);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -121,9 +131,9 @@ public static class OcrService
         var pixels = new byte[stride * h];
         bgra.CopyPixels(pixels, stride, 0);
 
-        var writer = new DataWriter();
+        using var writer = new DataWriter();
         writer.WriteBytes(pixels);
         var buffer = writer.DetachBuffer();
-        return SoftwareBitmap.CreateCopyFromBuffer(buffer, BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Premultiplied);
+        return SoftwareBitmap.CreateCopyFromBuffer(buffer, BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Ignore);
     }
 }

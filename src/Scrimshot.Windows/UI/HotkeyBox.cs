@@ -83,8 +83,7 @@ public sealed class HotkeyBox : TextBox
 
     private void TryCapture(Key key)
     {
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
-            or Key.LWin or Key.RWin or Key.None)
+        if (!IsAllowedHotkey(Keyboard.Modifiers, key))
         {
             return;
         }
@@ -95,6 +94,30 @@ public sealed class HotkeyBox : TextBox
             GestureText = parsed.ToString();
             UpdateDisplay();
         }
+    }
+
+    /// <summary>
+    /// Tek başına yazma/gezinme tuşlarının (A-Z, 0-9, Enter, Space vb.) yanlışlıkla genel kısayol
+    /// yapılmasını engeller; PrintScreen ve işlev tuşları değiştiricisiz kullanılabilir.
+    /// </summary>
+    internal static bool IsAllowedHotkey(ModifierKeys mods, Key key)
+    {
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
+            or Key.LWin or Key.RWin or Key.None or Key.System)
+        {
+            return false;
+        }
+
+        var hasPrimaryModifier = mods.HasFlag(ModifierKeys.Control) ||
+                                 mods.HasFlag(ModifierKeys.Alt) ||
+                                 mods.HasFlag(ModifierKeys.Windows);
+        if (hasPrimaryModifier)
+        {
+            return true;
+        }
+
+        return key is Key.PrintScreen or Key.Pause or Key.Scroll or Key.Insert or Key.Home or Key.End or Key.PageUp or Key.PageDown
+            || (key >= Key.F1 && key <= Key.F24);
     }
 
     private static void OnGestureTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>

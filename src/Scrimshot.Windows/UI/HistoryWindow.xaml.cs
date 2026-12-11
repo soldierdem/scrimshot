@@ -63,6 +63,8 @@ public partial class HistoryWindow : Window
     private readonly HistoryService _history;
     private readonly IImageActions _actions;
     private readonly ObservableCollection<HistoryItem> _items = new();
+    private CancellationTokenSource? _searchCts;
+    private bool _closed;
     private int _loadGeneration;
 
     public HistoryWindow(HistoryService history, IImageActions actions)
@@ -79,6 +81,10 @@ public partial class HistoryWindow : Window
         _history.Changed += OnHistoryChanged;
         Closed += (_, _) =>
         {
+            _closed = true;
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = null;
             _history.Changed -= OnHistoryChanged;
             _loadGeneration++;
             _items.Clear();
@@ -133,20 +139,40 @@ public partial class HistoryWindow : Window
         LoadThumbnails();
     }
 
-    /// <summary>Önizlemeleri arayüzü dondurmadan, düşük öncelikle tek tek yükler.</summary>
+    /// <summary>Önizlemeleri arayüzü dondurmadan arka plan iş parçacığında çözüp tek tek bağlar.</summary>
     private void LoadThumbnails()
     {
         var generation = ++_loadGeneration;
-        foreach (var item in _items.Where(i => i.Thumbnail is null).ToList())
+        var pending = _items.Where(i => i.Thumbnail is null).ToList();
+        if (pending.Count == 0)
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (generation == _loadGeneration && item.Thumbnail is null)
-                {
-                    item.Thumbnail = _history.LoadThumbnail(item.Entry, 320);
-                }
-            }, DispatcherPriority.Background);
+            return;
         }
+
+        _ = Task.Run(() =>
+        {
+            foreach (var item in pending)
+            {
+                if (generation != _loadGeneration || _closed)
+                {
+                    return;
+                }
+
+                var thumb = _history.LoadThumbnail(item.Entry, 320);
+                if (thumb is null || generation != _loadGeneration || _closed)
+                {
+                    continue;
+                }
+
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (generation == _loadGeneration && !_closed && item.Thumbnail is null)
+                    {
+                        item.Thumbnail = thumb;
+                    }
+                }, DispatcherPriority.Background);
+            }
+        });
     }
 
     private void UpdateSelectionUi()
@@ -289,6 +315,11 @@ public partial class HistoryWindow : Window
 
     private async void SearchSelected()
     {
+        if (_searchCts is not null)
+        {
+            return;
+        }
+
         var item = SelectedItems.FirstOrDefault();
         var image = item is null ? null : _history.LoadImage(item.Entry);
         if (image is null)
@@ -296,14 +327,29 @@ public partial class HistoryWindow : Window
             return;
         }
 
+        var cts = new CancellationTokenSource();
+        _searchCts = cts;
         SearchButton.IsEnabled = false;
         try
         {
-            await _actions.SearchImageOnWebAsync(image);
+            await _actions.SearchImageOnWebAsync(image, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Pencere kapatıldıysa iptal sessizce yutulur.
         }
         finally
         {
-            UpdateSelectionUi();
+            if (ReferenceEquals(_searchCts, cts))
+            {
+                _searchCts = null;
+            }
+
+            cts.Dispose();
+            if (!_closed)
+            {
+                UpdateSelectionUi();
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 using Scrimshot.Core;
@@ -12,14 +13,10 @@ public partial class OverlayWindow
 {
     private const int LoupeCells = 15;   // tek sayı: ortadaki hücre seçili piksel
     private const int LoupeZoom = 9;     // hücre başına DIP
+    private static readonly Color LoupeOutOfBoundsColor = Color.FromRgb(0x14, 0x13, 0x12);
 
-    private readonly ImageBrush _loupeBrush = new()
-    {
-        ViewboxUnits = BrushMappingMode.Absolute,
-        Stretch = Stretch.Fill,
-        TileMode = TileMode.None,
-    };
-
+    private readonly byte[] _loupePixels = new byte[LoupeCells * LoupeCells * 4];
+    private WriteableBitmap? _loupeBitmap;
     private bool _pickerActive;
     private bool _pickerExitsOverlay;
     private Border? _loupeSwatch;
@@ -31,9 +28,9 @@ public partial class OverlayWindow
     private void BuildLoupe()
     {
         var size = LoupeCells * LoupeZoom;
-        RenderOptions.SetBitmapScalingMode(_loupeBrush, BitmapScalingMode.NearestNeighbor);
+        _loupeBitmap = new WriteableBitmap(LoupeCells, LoupeCells, 96, 96, PixelFormats.Bgr32, null);
 
-        var zoomed = new Rectangle { Width = size, Height = size, Fill = _loupeBrush };
+        var zoomed = new Image { Width = size, Height = size, Source = _loupeBitmap, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(zoomed, BitmapScalingMode.NearestNeighbor);
 
         // Piksel ızgarası
@@ -149,7 +146,6 @@ public partial class OverlayWindow
         CommitTextEdit();
         _pickerActive = true;
         _pickerExitsOverlay = exitsOverlay;
-        _loupeBrush.ImageSource = _capture?.Image;
         PalettePanel.Visibility = Visibility.Collapsed;
         Loupe.Visibility = Visibility.Visible;
         Cursor = System.Windows.Input.Cursors.Cross;
@@ -166,7 +162,6 @@ public partial class OverlayWindow
         _pickerActive = false;
         _pickerExitsOverlay = false;
         Loupe.Visibility = Visibility.Collapsed;
-        _loupeBrush.ImageSource = null;
         SyncToolButtons();
         if (_selection is null)
         {
@@ -176,7 +171,7 @@ public partial class OverlayWindow
 
     private void UpdateLoupe(Point p)
     {
-        if (_capture is null || _loupeHex is null || _loupeRgb is null || _loupeSwatch is null || _loupePos is null)
+        if (_capture is null || _loupeBitmap is null || _loupeHex is null || _loupeRgb is null || _loupeSwatch is null || _loupePos is null)
         {
             return;
         }
@@ -184,9 +179,13 @@ public partial class OverlayWindow
         var x = Math.Clamp((int)Math.Floor(p.X), 0, _capture.LocalBounds.Width - 1);
         var y = Math.Clamp((int)Math.Floor(p.Y), 0, _capture.LocalBounds.Height - 1);
         var half = LoupeCells / 2;
-        _loupeBrush.Viewbox = new Rect(x - half, y - half, LoupeCells, LoupeCells);
 
-        _loupeColor = BitmapHelper.GetPixel(_capture.Image, x, y);
+        // Ekran kenarlarında bile seçili piksel her zaman büyütecin tam ortasında kalır (sündürme/kayma olmaz).
+        BitmapHelper.CopyPaddedRegion(_capture.Image, x - half, y - half, LoupeCells, LoupeCells, _loupePixels, LoupeOutOfBoundsColor);
+        _loupeBitmap.WritePixels(new Int32Rect(0, 0, LoupeCells, LoupeCells), _loupePixels, LoupeCells * 4, 0);
+
+        var centerIdx = (half * LoupeCells + half) * 4;
+        _loupeColor = Color.FromRgb(_loupePixels[centerIdx + 2], _loupePixels[centerIdx + 1], _loupePixels[centerIdx]);
         _loupeSwatch.Background = new SolidColorBrush(_loupeColor);
         _loupeHex.Text = ToHex(_loupeColor);
         _loupeRgb.Text = $"rgb({_loupeColor.R}, {_loupeColor.G}, {_loupeColor.B})";

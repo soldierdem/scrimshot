@@ -1,4 +1,5 @@
 using System.Text;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Scrimshot.Core;
@@ -23,7 +24,7 @@ public sealed class ImageExportService
         FileNameTemplate.Build(template, width, height, now, directory, extension);
 
     /// <summary>"Farklı Kaydet" penceresini gösterir. İptal edilirse null döner.</summary>
-    public (string Path, ImageFormatKind Format)? PromptSavePath(int width, int height)
+    public (string Path, ImageFormatKind Format)? PromptSavePath(int width, int height, Window? owner = null)
     {
         var settings = _settings.Current;
         var directory = _lastDirectory ?? settings.SaveDirectory;
@@ -50,7 +51,8 @@ public sealed class ImageExportService
             FileName = BuildFileName(settings.FileNameTemplate, width, height, DateTime.Now, directory, ext),
         };
 
-        if (dialog.ShowDialog() != true)
+        var shown = owner is not null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
+        if (shown != true)
         {
             return null;
         }

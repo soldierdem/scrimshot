@@ -72,6 +72,19 @@ public class HotkeyGestureTests
         Assert.Equal(0x1u | 0x2u | 0x4u, g.NativeModifiers);
         Assert.Equal((uint)'S', g.VirtualKey);
     }
+
+    [Theory]
+    [InlineData(ModifierKeys.None, Key.PrintScreen, true)]
+    [InlineData(ModifierKeys.None, Key.F9, true)]
+    [InlineData(ModifierKeys.Control | ModifierKeys.Shift, Key.S, true)]
+    [InlineData(ModifierKeys.Alt, Key.Enter, true)]
+    [InlineData(ModifierKeys.None, Key.Enter, false)]
+    [InlineData(ModifierKeys.None, Key.Space, false)]
+    [InlineData(ModifierKeys.None, Key.A, false)]
+    [InlineData(ModifierKeys.Shift, Key.A, false)]
+    [InlineData(ModifierKeys.Control, Key.LeftCtrl, false)]
+    public void HotkeyBox_AllowsOnlySafeGlobalHotkeys(ModifierKeys mods, Key key, bool expected) =>
+        Assert.Equal(expected, Scrimshot.UI.HotkeyBox.IsAllowedHotkey(mods, key));
 }
 
 public class PlacementHelperTests

@@ -15,7 +15,7 @@
 
     <Product>Scrimshot</Product>
     <Description>Modern, hızlı ve açık kaynak ekran görüntüsü aracı</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
 
     <!-- Arka planda düşük bellek: workstation, eşzamanlı olmayan GC -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

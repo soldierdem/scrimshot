@@ -134,9 +134,9 @@ public sealed class AppController : IImageActions, IDisposable
         return true;
     }
 
-    public bool SaveImage(BitmapSource image, bool addToHistory = true)
+    public bool SaveImage(BitmapSource image, bool addToHistory = true, Window? owner = null)
     {
-        var target = _export.PromptSavePath(image.PixelWidth, image.PixelHeight);
+        var target = _export.PromptSavePath(image.PixelWidth, image.PixelHeight, owner);
         if (target is null)
         {
             return false;
@@ -172,9 +172,23 @@ public sealed class AppController : IImageActions, IDisposable
         }
     }
 
-    public async Task<bool> CopyTextFromImageAsync(BitmapSource image)
+    public async Task<bool> CopyTextFromImageAsync(BitmapSource image, CancellationToken cancellationToken = default)
     {
-        var outcome = await OcrService.RecognizeAsync(image, _settings.Current.OcrLanguage);
+        OcrOutcome outcome;
+        try
+        {
+            outcome = await OcrService.RecognizeAsync(image, _settings.Current.OcrLanguage, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
         if (!outcome.Success)
         {
             NotifyOcrFailure(outcome);
@@ -194,12 +208,16 @@ public sealed class AppController : IImageActions, IDisposable
         return true;
     }
 
-    public async Task<bool> SearchImageOnWebAsync(BitmapSource image)
+    public async Task<bool> SearchImageOnWebAsync(BitmapSource image, CancellationToken cancellationToken = default)
     {
         Uri result;
         try
         {
-            result = await WebSearchService.UploadToLensAsync(image);
+            result = await WebSearchService.UploadToLensAsync(image, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         catch (WebSearchException ex)
         {
@@ -214,6 +232,11 @@ public sealed class AppController : IImageActions, IDisposable
             return false;
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
         if (!WebSearchService.OpenInBrowser(result))
         {
             _notifications.Show("Tarayıcı açılamadı", "Varsayılan tarayıcı ayarınızı kontrol edin.", NotificationKind.Error);
@@ -224,9 +247,23 @@ public sealed class AppController : IImageActions, IDisposable
         return true;
     }
 
-    public async Task<bool> SearchTextOnWebAsync(BitmapSource image)
+    public async Task<bool> SearchTextOnWebAsync(BitmapSource image, CancellationToken cancellationToken = default)
     {
-        var outcome = await OcrService.RecognizeAsync(image, _settings.Current.OcrLanguage);
+        OcrOutcome outcome;
+        try
+        {
+            outcome = await OcrService.RecognizeAsync(image, _settings.Current.OcrLanguage, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
         if (!outcome.Success)
         {
             NotifyOcrFailure(outcome);

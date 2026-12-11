@@ -24,7 +24,7 @@ public static class TesseractOcr
     /// <summary>Kurulu dil paketleri (ör. "eng", "tur").</summary>
     public static async Task<IReadOnlyList<string>> GetLanguagesAsync()
     {
-        if (_languages is not null)
+        if (_languages is { Count: > 0 })
         {
             return _languages;
         }
@@ -37,15 +37,19 @@ public static class TesseractOcr
         try
         {
             var result = await Shell.RunAsync(exe, ["--list-langs"], timeout: TimeSpan.FromSeconds(10));
-            _languages = ParseLanguageList(result.StdOut + "\n" + result.StdErr);
+            var parsed = ParseLanguageList(result.StdOut + "\n" + result.StdErr);
+            if (parsed.Count > 0)
+            {
+                _languages = parsed;
+            }
+
+            return parsed;
         }
         catch (Exception ex)
         {
             Log.Warn("Tesseract dilleri okunamadı", ex);
-            _languages = [];
+            return [];
         }
-
-        return _languages;
     }
 
     /// <summary><c>tesseract --list-langs</c> çıktısını ayrıştırır (başlık satırı ve "osd" atlanır).</summary>

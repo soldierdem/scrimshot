@@ -41,6 +41,27 @@ public class ImagingTests
     });
 
     [Fact]
+    public void CopyPaddedRegion_KeepsTargetPixelCenteredAtEdges() => Sta.Run(() =>
+    {
+        var src = Gradient(40, 30);
+        var fill = Color.FromRgb(0x14, 0x13, 0x12);
+        var buf = new byte[15 * 15 * 4];
+
+        // Sol-üst köşe (0, 0): 15×15 büyütecin merkezi (7, 7) kaynak (0, 0) olmalı, (0, 0) dolgu renginde kalmalı.
+        BitmapHelper.CopyPaddedRegion(src, -7, -7, 15, 15, buf, fill);
+        var center = (7 * 15 + 7) * 4;
+        Assert.Equal(Color.FromRgb(0, 0, 0), Color.FromRgb(buf[center + 2], buf[center + 1], buf[center]));
+        Assert.Equal(fill, Color.FromRgb(buf[2], buf[1], buf[0]));
+
+        // Sağ-alt köşe (39, 29): merkez (7, 7) kaynak (39, 29), sağ-alt (14, 14) dolgu rengi olmalı.
+        BitmapHelper.CopyPaddedRegion(src, 39 - 7, 29 - 7, 15, 15, buf, fill);
+        var expected = BitmapHelper.GetPixel(src, 39, 29);
+        Assert.Equal(expected, Color.FromRgb(buf[center + 2], buf[center + 1], buf[center]));
+        var br = (14 * 15 + 14) * 4;
+        Assert.Equal(fill, Color.FromRgb(buf[br + 2], buf[br + 1], buf[br]));
+    });
+
+    [Fact]
     public void Pixelate_FillsBlocksWithAverage() => Sta.Run(() =>
     {
         var result = BitmapHelper.Pixelate(Gradient(64, 64), new PixelRect(0, 0, 8, 8), 4);
