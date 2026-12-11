@@ -253,7 +253,7 @@ foreach ($member in @(
         @{ Name = 'debian-binary'; Bytes = $ascii.GetBytes("2.0`n") },
         @{ Name = 'control.tar.gz'; Bytes = $controlTar },
         @{ Name = 'data.tar.gz'; Bytes = $data })) {
-    $header = $member.Name.PadRight(16) + $stamp.PadRight(12) + '0'.PadRight(6) + '0'.PadRight(6) + '100644'.PadRight(8) + $member.Bytes.Length.ToString().PadRight(10) + "``n"
+    $header = $member.Name.PadRight(16) + $stamp.PadRight(12) + '0'.PadRight(6) + '0'.PadRight(6) + '100644'.PadRight(8) + $member.Bytes.Length.ToString().PadRight(10) + '`' + "`n"
     if ($header.Length -ne 60) { throw "ar başlığı 60 bayt değil: $($header.Length)" }
     $fs.Write($ascii.GetBytes($header))
     $fs.Write($member.Bytes)
