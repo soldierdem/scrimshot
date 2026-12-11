@@ -1,0 +1,5 @@
+* text=auto
+*.png binary
+*.ico binary
+*.sln text eol=crlf
+*.yml text eol=lf

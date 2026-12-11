@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Scrimshot</RootNamespace>
+    <AssemblyName>Scrimshot</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Scrimshot.ico</ApplicationIcon>
+
+    <Product>Scrimshot</Product>
+    <Description>Modern, hızlı ve açık kaynak ekran görüntüsü aracı</Description>
+    <Version>0.1.0</Version>
+
+    <!-- Arka planda düşük bellek: workstation, eşzamanlı olmayan GC -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Scrimshot.ico" />
+    <InternalsVisibleTo Include="Scrimshot.Windows.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Scrimshot.Shared\Scrimshot.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

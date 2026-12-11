@@ -1,0 +1,67 @@
+<Window x:Class="Scrimshot.UI.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ann="clr-namespace:Scrimshot.UI.Annotations"
+        Title="Scrimshot Yakalama"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        AllowsTransparency="False"
+        Background="Black"
+        WindowStartupLocation="Manual"
+        Left="-32000" Top="-32000" Width="16" Height="16"
+        ShowActivated="True"
+        Cursor="Cross"
+        FocusVisualStyle="{x:Null}"
+        TextOptions.TextFormattingMode="Ideal">
+
+    <!--
+        PixelCanvas: tüm içerik FİZİKSEL PİKSEL birimindedir. LayoutTransform = 1/DPI ölçeği olduğundan
+        WPF'in DIP→piksel dönüşümüyle çarpımı tam 1 olur; görüntü her monitörde 1:1, bulanıklıksız görünür.
+    -->
+    <Canvas x:Name="PixelCanvas" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Canvas.LayoutTransform>
+            <ScaleTransform x:Name="PixelScale" ScaleX="1" ScaleY="1" />
+        </Canvas.LayoutTransform>
+
+        <Image x:Name="ScreenImage" Stretch="Fill" IsHitTestVisible="False"
+               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+
+        <Path x:Name="DimPath" Fill="#99000000" IsHitTestVisible="False" />
+
+        <ann:AnnotationLayer x:Name="Layer" />
+
+        <!-- Seçim çerçevesi: açık renkli iç çizgi + koyu dış çizgi (her zeminde görünür) -->
+        <Rectangle x:Name="SelectionShade" Stroke="#73000000" StrokeThickness="1"
+                   IsHitTestVisible="False" Visibility="Collapsed" SnapsToDevicePixels="True" />
+        <Rectangle x:Name="SelectionBorder" Stroke="#E6FFFFFF" StrokeThickness="1"
+                   IsHitTestVisible="False" Visibility="Collapsed" SnapsToDevicePixels="True" />
+
+        <Canvas x:Name="HandleLayer" IsHitTestVisible="False" />
+
+        <Border x:Name="SizeLabel" Style="{StaticResource OverlayChipStyle}" Visibility="Collapsed"
+                BorderThickness="0" Padding="0">
+            <StackPanel Orientation="Horizontal">
+                <Border Width="3" Background="{StaticResource AccentBrush}" />
+                <TextBlock x:Name="SizeText" Foreground="{StaticResource TextPrimaryBrush}" Margin="7,3,8,4"
+                           FontFamily="{StaticResource MonoFont}" FontSize="12" />
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="HintPanel" Style="{StaticResource OverlayChipStyle}" Padding="10,7,4,7">
+            <StackPanel x:Name="HintContent" Orientation="Horizontal" TextElement.FontFamily="{StaticResource UiFont}"
+                        TextElement.FontSize="12.5" TextElement.Foreground="{StaticResource TextSecondaryBrush}" />
+        </Border>
+
+        <Border x:Name="Toolbar" Visibility="Collapsed" Style="{StaticResource OverlayPanelStyle}" Padding="3" Cursor="Arrow">
+            <StackPanel x:Name="ToolbarPanel" Orientation="Horizontal" />
+        </Border>
+
+        <Border x:Name="PalettePanel" Visibility="Collapsed" Style="{StaticResource OverlayPanelStyle}" Padding="6,5" Cursor="Arrow">
+            <StackPanel x:Name="PaletteStack" Orientation="Horizontal" />
+        </Border>
+
+        <Grid x:Name="Loupe" Visibility="Collapsed" IsHitTestVisible="False" />
+    </Canvas>
+</Window>

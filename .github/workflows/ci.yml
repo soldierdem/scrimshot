@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  windows:
+    name: Windows (WPF)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build Scrimshot.sln -c Release
+      - name: Test
+        run: dotnet test Scrimshot.sln -c Release --no-build
+      - name: Package (portable exe)
+        shell: pwsh
+        run: ./build/publish.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrimshot-windows
+          path: artifacts/win-x64-frameworkdependent/Scrimshot.exe
+
+  linux:
+    name: Linux (Avalonia)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test (headless UI included)
+        run: dotnet test tests/Scrimshot.Linux.Tests -c Release
+        env:
+          SCRIMSHOT_TEST_OUT: ${{ runner.temp }}/ui
+      - name: Package .deb and .tar.gz
+        shell: pwsh
+        run: ./build/package-linux.ps1 -Homepage "https://github.com/${{ github.repository }}"
+      - name: Inspect package
+        run: |
+          dpkg-deb --info artifacts/release/*.deb
+          dpkg-deb --contents artifacts/release/*.deb | grep -E 'usr/bin|applications|256x256|opt/scrimshot/scrimshot$'
+      - name: Install package
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb imagemagick xclip libnotify-bin dbus-x11
+          sudo apt-get install -y -q ./artifacts/release/*.deb
+          scrimshot --version
+      - name: Smoke test on X11 (Xvfb)
+        run: |
+          mkdir -p smoke
+          xvfb-run -a -s "-screen 0 1600x900x24" dbus-run-session -- bash -ec '
+            scrimshot --selftest-capture smoke/selftest.png
+            scrimshot --capture --verbose > smoke/app.log 2>&1 &
+            app=$!
+            sleep 10
+            kill -0 $app
+            import -window root smoke/overlay.png
+            scrimshot --quit
+            sleep 2
+            ! kill -0 $app 2>/dev/null
+          '
+          cat smoke/app.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scrimshot-linux
+          path: |
+            artifacts/release/*.deb
+            artifacts/release/*.tar.gz
+            smoke/
+            ${{ runner.temp }}/ui/

@@ -1,0 +1,225 @@
+<Window x:Class="Scrimshot.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Scrimshot.UI"
+        Style="{StaticResource DarkWindowStyle}"
+        Title="Scrimshot — Ayarlar"
+        Width="660" Height="780" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <!-- Satır başlığı + açıklama -->
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="RowHint" TargetType="TextBlock" BasedOn="{StaticResource CaptionStyle}">
+            <Setter Property="Margin" Value="0,3,0,0" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Başlık -->
+        <DockPanel Margin="28,20,28,4" LastChildFill="False">
+            <Image x:Name="HeaderIcon" DockPanel.Dock="Left" Width="26" Height="26" VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock DockPanel.Dock="Left" Text="Ayarlar" Margin="12,0,0,1" VerticalAlignment="Center"
+                       FontFamily="{StaticResource UiDisplayFont}" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource MonoCaptionStyle}" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="28,0,28,24">
+
+                <!-- ======================= GENEL ======================= -->
+                <TextBlock Text="GENEL" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <CheckBox x:Name="AutoStartBox">
+                        <StackPanel>
+                            <TextBlock Text="Windows ile başlat" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="Oturum açıldığında tepside sessizce çalışır." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </CheckBox>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <CheckBox x:Name="NotificationsBox">
+                        <StackPanel>
+                            <TextBlock Text="Bildirimler" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="&quot;Panoya kopyalandı&quot; gibi kısa, odak çalmayan bildirimler. Hatalar her zaman gösterilir." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </CheckBox>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <CheckBox x:Name="StartupNotificationBox">
+                        <StackPanel>
+                            <TextBlock Text="Açılış bildirimi" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="Elle başlatıldığında hangi tuşla yakalanacağını hatırlatır." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </CheckBox>
+                </Border>
+
+                <!-- ======================= KISAYOLLAR ======================= -->
+                <TextBlock Text="KISAYOLLAR" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <ui:HotkeyBox x:Name="CaptureHotkeyBox" DockPanel.Dock="Right" Width="210" Style="{StaticResource {x:Type TextBox}}"
+                                      FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                      GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Ekran yakala" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="Kutuya tıklayıp yeni tuş birleşimine basın. Silmek için Backspace." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <ui:HotkeyBox x:Name="AlternativeHotkeyBox" DockPanel.Dock="Right" Width="210" Style="{StaticResource {x:Type TextBox}}"
+                                      FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                      GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" />
+                        <TextBlock Text="Alternatif kısayol" Style="{StaticResource RowLabel}" Margin="0,0,16,0" />
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Klavye ayarları" VerticalAlignment="Top" Click="OnOpenKeyboardSettings" />
+                        <TextBlock Style="{StaticResource CaptionStyle}" Margin="0,0,16,0"
+                                   Text="Windows 11 PrintScreen tuşunu Ekran Alıntısı Aracı'na ayırır. Scrimshot'un kullanabilmesi için Windows'ta &quot;Print Screen tuşuyla ekran alıntısı aracını aç&quot; seçeneğini kapatın; Lightshot gibi başka bir yakalama aracı açıksa onu da kapatın." />
+                    </DockPanel>
+                </Border>
+
+                <!-- ======================= KAYDETME ======================= -->
+                <TextBlock Text="KAYDETME" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Kayıt klasörü" Style="{StaticResource RowLabel}" Margin="0,0,0,8" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Gözat…" Margin="8,0,0,0" Click="OnBrowseFolder" />
+                            <TextBox x:Name="SaveDirectoryBox" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Dosya adı" Style="{StaticResource RowLabel}" Margin="0,0,0,8" />
+                        <TextBox x:Name="TemplateBox" FontFamily="{StaticResource MonoFont}" FontSize="12" TextChanged="OnTemplateChanged" />
+                        <TextBlock x:Name="TemplatePreview" Style="{StaticResource MonoCaptionStyle}" Margin="0,8,0,0"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource MonoCaptionStyle}" Margin="0,3,0,0"
+                                   Text="{}{date} {time} {width} {height} {counter}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <RadioButton x:Name="FormatPng" Content="PNG" Style="{StaticResource SegmentedRadioStyle}" GroupName="Format" Checked="OnFormatChanged" />
+                            <RadioButton x:Name="FormatJpg" Content="JPG" Style="{StaticResource SegmentedRadioStyle}" Margin="0" GroupName="Format" Checked="OnFormatChanged" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Biçim" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="PNG kayıpsızdır; JPG fotoğraf içeren büyük ekranlarda daha küçük dosya üretir." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <TextBlock x:Name="QualityValue" DockPanel.Dock="Right" Width="36" TextAlignment="Right" VerticalAlignment="Center"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                        <TextBlock Text="JPG kalitesi" Style="{StaticResource RowLabel}" Width="130" />
+                        <Slider x:Name="QualitySlider" Minimum="40" Maximum="100" SmallChange="1" LargeChange="5"
+                                IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQualityChanged" />
+                    </DockPanel>
+                </Border>
+
+                <!-- ======================= GEÇMİŞ ======================= -->
+                <TextBlock Text="GEÇMİŞ ARŞİVİ" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <CheckBox x:Name="HistoryEnabledBox">
+                        <StackPanel>
+                            <TextBlock Text="Arşivle" Style="{StaticResource RowLabel}" />
+                            <TextBlock Text="Kopyalanan, kaydedilen ve pinlenen görüntülerin bir kopyası saklanır." Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                    </CheckBox>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="HistoryLimitValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                       FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                            <TextBlock Text="En fazla görüntü" Style="{StaticResource RowLabel}" Width="130" />
+                            <Slider x:Name="HistoryLimitSlider" Minimum="50" Maximum="2000" SmallChange="50" LargeChange="100"
+                                    IsSnapToTickEnabled="True" TickFrequency="50" ValueChanged="OnHistoryLimitChanged" />
+                        </DockPanel>
+                        <TextBlock Text="Sınır aşılınca en eskiler silinir." Style="{StaticResource RowHint}" Margin="130,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Arşiv klasörünü aç" Margin="0,0,8,0" Click="OnOpenHistoryFolder" />
+                        <Button Content="Geçmişi temizle" Style="{StaticResource DangerButtonStyle}" Click="OnClearHistory" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ======================= OCR ======================= -->
+                <TextBlock Text="METİN TANIMA" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="OcrAuto" Content="Otomatik" Style="{StaticResource SegmentedRadioStyle}" GroupName="Ocr" />
+                                <RadioButton x:Name="OcrTr" Content="Türkçe" Style="{StaticResource SegmentedRadioStyle}" GroupName="Ocr" />
+                                <RadioButton x:Name="OcrEn" Content="İngilizce" Style="{StaticResource SegmentedRadioStyle}" Margin="0" GroupName="Ocr" />
+                            </StackPanel>
+                            <TextBlock Text="OCR dili" Style="{StaticResource RowLabel}" />
+                        </DockPanel>
+                        <TextBlock x:Name="OcrLanguagesText" Style="{StaticResource RowHint}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ======================= WEB ARAMASI ======================= -->
+                <TextBlock Text="WEB ARAMASI" Style="{StaticResource SectionHeaderStyle}" />
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="SearchGoogle" Content="Google" Style="{StaticResource SegmentedRadioStyle}" GroupName="Search" />
+                                <RadioButton x:Name="SearchBing" Content="Bing" Style="{StaticResource SegmentedRadioStyle}" GroupName="Search" />
+                                <RadioButton x:Name="SearchDuck" Content="DuckDuckGo" Style="{StaticResource SegmentedRadioStyle}" GroupName="Search" />
+                                <RadioButton x:Name="SearchYandex" Content="Yandex" Style="{StaticResource SegmentedRadioStyle}" Margin="0" GroupName="Search" />
+                            </StackPanel>
+                            <TextBlock Text="Metin araması" Style="{StaticResource RowLabel}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource RowHint}" Margin="0,8,0,0"
+                                   Text="Seçimdeki metin cihazda okunur ve yalnızca okunan metin bu motorda aranır (Ctrl+Shift+G)." />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Görsel araması" Style="{StaticResource RowLabel}" />
+                        <TextBlock Style="{StaticResource RowHint}"
+                                   Text="Google Lens kullanır (Ctrl+G). Görüntü yalnızca arama düğmesine bastığınızda Google'a yüklenir; başka zaman hiçbir görüntü bilgisayardan çıkmaz." />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="AboutText" Style="{StaticResource MonoCaptionStyle}" Margin="0,22,0,0" Foreground="{StaticResource TextDisabledBrush}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0"
+                Padding="28,10,24,12">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Vazgeç" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" MinWidth="80" IsCancel="True" Click="OnCancel" />
+                    <Button Content="Kaydet" MinWidth="96" Style="{StaticResource AccentButtonStyle}" IsDefault="True" Click="OnSave" />
+                </StackPanel>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" FontSize="12" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

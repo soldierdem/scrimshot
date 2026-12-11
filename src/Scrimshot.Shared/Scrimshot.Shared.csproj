@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Platformdan bağımsız çekirdek: modeller, ayarlar, web araması, dosya adları, piksel işlemleri, günlük. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Scrimshot</RootNamespace>
+    <AssemblyName>Scrimshot.Shared</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scrimshot.Shared.Tests" />
+    <InternalsVisibleTo Include="Scrimshot.Windows.Tests" />
+  </ItemGroup>
+
+</Project>

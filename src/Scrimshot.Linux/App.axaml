@@ -1,0 +1,132 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Scrimshot.Linux.App"
+             Name="Scrimshot"
+             RequestedThemeVariant="Dark">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <!-- Fluent temasının vurgu ve yüzey renklerini "Forge" paletiyle değiştir -->
+          <Color x:Key="SystemAccentColor">#F2701D</Color>
+          <Color x:Key="SystemAccentColorLight1">#FF8636</Color>
+          <Color x:Key="SystemAccentColorLight2">#FF9D5C</Color>
+          <Color x:Key="SystemAccentColorLight3">#FFB27F</Color>
+          <Color x:Key="SystemAccentColorDark1">#D85F12</Color>
+          <Color x:Key="SystemAccentColorDark2">#B84E0C</Color>
+          <Color x:Key="SystemAccentColorDark3">#933D08</Color>
+          <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="#171615" />
+          <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+          <CornerRadius x:Key="OverlayCornerRadius">3</CornerRadius>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <SolidColorBrush x:Key="ForgeBackground" Color="#171615" />
+      <SolidColorBrush x:Key="ForgeSurface" Color="#1E1C1A" />
+      <SolidColorBrush x:Key="ForgeHairline" Color="#332F2B" />
+      <SolidColorBrush x:Key="ForgeText" Color="#ECE6DF" />
+      <SolidColorBrush x:Key="ForgeMuted" Color="#A39A90" />
+      <SolidColorBrush x:Key="ForgeAccent" Color="#F2701D" />
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- Araç çubuğu düğmesi: şeffaf zemin, seçiliyken vurgu renginde alt çizgi -->
+    <Style Selector="Button.tool, ToggleButton.tool">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#D6CEC5" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="{TemplateBinding Background}">
+            <ContentPresenter Name="ToolContent" Content="{TemplateBinding Content}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Name="ToolUnderline" Height="2" VerticalAlignment="Bottom" Margin="7,0,7,2"
+                    Background="#F2701D" IsVisible="False" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tool:pointerover, ToggleButton.tool:pointerover">
+      <Setter Property="Background" Value="#2E2A27" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.tool:pressed, ToggleButton.tool:pressed">
+      <Setter Property="Background" Value="#3A3531" />
+    </Style>
+    <Style Selector="Button.tool:disabled, ToggleButton.tool:disabled">
+      <Setter Property="Foreground" Value="#5C554E" />
+    </Style>
+    <Style Selector="ToggleButton.tool:checked">
+      <Setter Property="Foreground" Value="#F2701D" />
+    </Style>
+    <Style Selector="ToggleButton.tool:checked /template/ Border#ToolUnderline">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+
+    <!-- Birincil eylem: köz turuncusu dolgu -->
+    <Style Selector="Button.primary">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Background" Value="#F2701D" />
+      <Setter Property="Foreground" Value="#1A0E05" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="2" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PrimaryContent" Content="{TemplateBinding Content}"
+                              Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.primary:pointerover">
+      <Setter Property="Background" Value="#FF8636" />
+    </Style>
+    <Style Selector="Button.primary:pressed">
+      <Setter Property="Background" Value="#D85F12" />
+    </Style>
+
+    <!-- Metin işaretleme kutusu: şeffaf, temanın odak zeminini bastır -->
+    <Style Selector="TextBox.annot /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#F2701D" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBox.annot:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#F2701D" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.annot:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#F2701D" />
+    </Style>
+
+    <!-- Ayarlar penceresi -->
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="#F2701D" />
+      <Setter Property="Margin" Value="0,22,0,6" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#A39A90" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.row">
+      <Setter Property="BorderBrush" Value="#332F2B" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,10" />
+    </Style>
+  </Application.Styles>
+</Application>
