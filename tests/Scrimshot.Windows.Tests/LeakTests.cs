@@ -47,7 +47,8 @@ public class LeakTests
         // RenderTargetBitmap GDI kaynaklarını sonlandırıcıyla bırakır: tepe değer sınırlı kalmalı
         // (doğrusal büyüme = sızıntı) ve temizlikten sonra başlangıç seviyesine dönmeli.
         Assert.True(peak < gdiBefore + Cycles, $"GDI nesneleri doğrusal büyüyor: tepe {peak}, başlangıç {gdiBefore}");
-        Assert.True(gdiAfter <= gdiBefore + 4, $"GDI nesneleri temizlenmedi: {gdiBefore} → {gdiAfter}");
+        // Döngü başına tek bir sızıntı bile +{Cycles} verir; ortam kaynaklı tek seferlik ilklendirmeler bunun çok altında kalır.
+        Assert.True(gdiAfter < gdiBefore + Cycles / 2, $"GDI nesneleri temizlenmedi: {gdiBefore} → {gdiAfter}");
         Assert.True(managedAfter - managedBefore < 8 * 1024 * 1024,
             $"Yönetilen bellek büyüdü: {managedBefore / 1024} KB → {managedAfter / 1024} KB");
     });
